@@ -1,4 +1,4 @@
-// The guided tour. Each stop sets the scene, says one thing, and offers something to try. "deep" is the optional layer with the equations.
+// The guided tour. Each stop sets the scene, says one thing, and offers something to try. "e" is the equations, always shown under the text.
 const eq = s => `<span class="eq">${s}</span>`;
 export const STOPS = [
   { t: 'A black hole, lit by its own dinner', set: { a: .9, incl: 80, dist: 48 }, speed: 6,
