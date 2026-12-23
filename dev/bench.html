@@ -1,0 +1,3 @@
+<!doctype html><meta charset="utf-8"><title>Bench</title><link rel="icon" href="data:,"><style>body{margin:0;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">import * as K from '../js/kerr.js'; import * as O from '../js/orbits.js'; import { View, LEVELS } from '../js/render.js'; Object.assign(window, { K, O, LEVELS });
+const v = window.V = new View(document.getElementById('c')); window.lib = a => { v.p.a = a; v.setLibrary({ ...O.build(a), disk: O.disk(a) }); }; window.shoot = (w, h, lv, p) => { Object.assign(v.p, p); v.level = lv; v.resize(w, h); v.dirty = true; v.frame(); v.gl.finish(); }; window.ready = true;</script>
