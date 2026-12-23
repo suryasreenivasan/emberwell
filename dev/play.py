@@ -22,7 +22,7 @@ def visit(phone, part):
             lv = [p.js(f"(()=>{{const q=document.getElementById('quality');q.value={i};q.onchange();return EMBER.view.count()}})()") for i in range(5)]; time.sleep(1); C.check(f"{n}: each quality level draws the number it says", lv == [320000, 640000, 1300000, 2600000, 5200000], str(lv))
         else:
             p.js("EMBER.go(-1)")
-            p.js("(()=>{const q=document.getElementById('quality');q.value=0;q.onchange();URL.createObjectURL=(o=>b=>{EMBER.png=b;return o(b)})(URL.createObjectURL.bind(URL));HTMLAnchorElement.prototype.click=function(){}})()"); click("b-save"); p.wait("EMBER.png", 60); C.check(f"{n}: a still sharpens with all 5.2 million particles and saves", p.js("EMBER.png.size") > 50000, f"{p.js('EMBER.png.size') // 1000} kB picture")
+            p.js("(()=>{const q=document.getElementById('quality');q.value=0;q.onchange();URL.createObjectURL=(o=>b=>{EMBER.png=b;return o(b)})(URL.createObjectURL.bind(URL));HTMLAnchorElement.prototype.click=function(){}})()"); click("b-save"); p.wait("!!EMBER.png", 60); C.check(f"{n}: a still sharpens with all 5.2 million particles and saves", p.js("EMBER.png.size") > 50000, f"{p.js('EMBER.png.size') // 1000} kB picture")
         errs = [l for l in p.logs if "favicon" not in l]; C.check(f"{n}: no console errors", not errs and p.js("EMBER.errors.length+EMBER.view.gl.getError()") == 0, str(errs)[:400])
 D = [a for a in sys.argv[1:] if a in ("desktop", "phone")] or ["desktop", "phone"]; T = [a for a in sys.argv[1:] if a in ("tour", "controls", "save")] or ["tour", "controls", "save"]; C = Checks("play " + " ".join(D + T))
 for d in D:
