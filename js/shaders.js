@@ -40,7 +40,7 @@ in vec2 uv; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layo
 void main(){ vec2 p=((gl_FragCoord.xy+uJit)/uSize*2.-1.)*uTan; vec4 h[3]; vec3 d; int n=fly(p,h,d); o0=vec4(h[0].xyz,h[2].x); o1=vec4(h[1].xyz,h[2].y); o2=vec4(d,h[2].x>0.?h[2].z:float(n)*1e-9); }`;
 // The same rays on a grid wrapped round the shadow edge. Used to turn the light map inside out.
 const grid = `uniform sampler2D tEdge; uniform float uCx,uMax; uniform ivec2 uGrid; uniform int uOrder;
-vec2 gridPoint(ivec2 g){ float t=TAU*float(g.x)/float(uGrid.x),e=texelFetch(tEdge,ivec2(g.x*256/uGrid.x,0),0).x,s=float(g.y)/float(uGrid.y-1),r;
+vec2 gridPoint(ivec2 g){ float t=TAU*float(g.x)/float(uGrid.x),e=texelFetch(tEdge,ivec2((g.x%uGrid.x)*256/uGrid.x,0),0).x,s=float(g.y)/float(uGrid.y-1),r;
   if(uOrder==0){ float k=.3; r=s<k?e*(.02+.98*s/k):e+(uMax-e)*pow((s-k)/(1.-k),1.4); } else { float q=s*2.4-.8,w=6.; r=e*(1.+(q<0.?-.45*(exp(-q/.8*w)-1.):3.2*(exp(q/1.6*w)-1.))/(exp(w)-1.)); }
   return vec2(uCx+r*cos(t),r*sin(t)); }`;
 export const gridMap = head + `uniform float uStep;` + camera + trace + grid + `out vec4 o; void main(){ vec4 h[3]; vec3 d; fly(gridPoint(ivec2(gl_FragCoord.xy)),h,d); o=h[uOrder]; }`;
@@ -56,7 +56,7 @@ void main(){ vec2 x=dFdx(A.xy)*uInv.x,y=dFdy(A.xy)*uInv.y; o0=vec4(A.xy,abs(x.x*
 
 // ---- light given off by the gas ----
 const matter = `
-uniform sampler2D tDisk,tBB,tNoise; uniform float uTime,uTemp,uEase,uPeakY,uDoppler,uGravity,uT0,uTurb; uniform float uFlat;
+uniform sampler2D tDisk,tBB,tNoise; uniform float uTime,uTemp,uEase,uPeakY,uDoppler,uGravity,uT0,uTurb; uniform float uFlat,uSpin;
 float hash(uint n){ n^=n>>16; n*=0x7feb352du; n^=n>>15; n*=0x846ca68bu; n^=n>>16; return float(n>>8)/16777216.; }
 float vR(float r){ return sqrt(max(r-uRp,0.)/(uR-uRp)); }
 vec4 disk(float r,float row){ float x=vR(r)*1023.; int i=int(min(x,1022.)); return mix(texelFetch(tDisk,ivec2(i,row),0),texelFetch(tDisk,ivec2(i+1,row),0),clamp(x-float(i),0.,1.)); }
@@ -76,7 +76,7 @@ float texture_(float r,float ph,vec2 gr,vec2 gf,float t){ float lr=log(r),P=TAU*
   for(int i=0;i<2;i++){ float zz=max(z-1.+float(i),0.),w0=i==0?1.-f:f,T=uT0*exp2(zz); if(w0<.01) continue; for(int k=0;k<3;k++){ float q=t/T+float(k)/3.,c=floor(q),x=q-c,w=w0*(1.-cos(TAU*x))/3.; float sh=-1.5*pow(r,1.5)*W*W*x*T;   // shear built up since this gas appeared
       vec2 dx=vec2((gf.x-sh*gr.x)/TAU*2.,gr.x*1.35),dy=vec2((gf.y-sh*gr.y)/TAU*2.,gr.y*1.35); s+=w*lump(textureGrad(tNoise,noiseAt(lr,ph-W*x*T,zz,c*3.+float(k)),dx,dy)); } } return s; }
 void crossing(vec3 h,float side,float lam,inout vec3 col,inout float left){ float r=h.x; vec2 gr=vec2(dFdx(r),dFdy(r))/max(r,1.),gf=vec2(dFdx(h.y),dFdy(h.y)); gf-=TAU*floor(gf/TAU+.5); float fw=length(gr)*r;
-  if(r<=uRp*1.0005||r>uR) return; vec4 d=disk(r,0.),v=disk(r,1.); float t=uTime,ph=h.y,rr=r; if(r<uIsco){ ph-=d.y; t-=d.z; rr=uIsco; }
+  if(r<=uRp*1.0005||r>uR) return; vec4 d=disk(r,0.),v=disk(r,1.); float t=uTime,ph=h.y+uSpin,rr=r; if(r<uIsco){ ph-=d.y; t-=d.z; rr=uIsco; }
   vec2 g=shifts(r,v.x,v.y,0.,v.z,lam,h.z,side); float n=texture_(rr,ph,gr,gf,t),env=outer(r)*v.w; float al=(1.-exp(-uOpaque*env*(.35+.65*n)));
   col+=left*glow(d.x,g)*env*n*uGas; left*=1.-al;
   if(uRings>0.){ vec3 c=vec3(0); float px=max(fw,1e-4)*1.3; c+=vec3(.25,.9,1.)*smoothstep(px,0.,abs(r-uIsco)); c+=vec3(1.,.55,.9)*smoothstep(px,0.,abs(r-2.)); c+=vec3(1.,.95,.4)*smoothstep(px,0.,abs(r-uPh)); col+=c*uRings*(.3+.7*left); } }
@@ -92,11 +92,11 @@ void main(){ gl_Position=vec4(2,2,2,1); gl_PointSize=1.; col=vec3(0); int row=gl
   vec4 X=texelFetch(tOrbit,ivec2(i,row),0),Y=texelFetch(tOrbit,ivec2(i+1,row),0); float dz=(Y.y-X.y)/A.w; X=mix(X,Y,f); float r=X.x,z=X.y,ph=ph0+X.z+A.y*age; if(r>uR*.999||r<uRp*1.003) return;
   float w=plunge?smoothstep(0.,.08,x)*smoothstep(1.,.93,x):1.-cos(TAU*x); if(w<.004) return;
   // where on the screen does its light arrive? look up the plane point first, then shift for its height above the plane along the bent ray
-  vec2 uvp=vec2(ph/TAU,vR(r)); vec4 S=texture(tInv,uvp); if(S.a<.999) return; vec2 d=texture(tDir,uvp).xy*z; float lim=min(1.,.25*r/max(length(vec2(d.x,d.y*r)),1e-6)); d*=lim;
+  ph-=uSpin; vec2 uvp=vec2(ph/TAU,vR(r)); vec4 S=texture(tInv,uvp); if(S.a<.999) return; vec2 d=texture(tDir,uvp).xy*z; float lim=min(1.,.25*r/max(length(vec2(d.x,d.y*r)),1e-6)); d*=lim;
   float r2=max(r-d.x,uRp*1.002); S=texture(tInv,vec2((ph-d.y)/TAU,vR(r2))); if(S.a<.999) return; vec2 p=S.xy/uTan; if(abs(p.x)>1.01||abs(p.y)>1.01) return;
   float a2=uA*uA,s2=1.-z*z,g=r*r+a2,Sg=r*r+a2*z*z,D=r*r-2.*r+a2,ut=(B.x*(g*g-a2*D*s2)-2.*uA*r*B.y)/(Sg*D),up=(2.*uA*r*B.x+(Sg-2.*r)*B.y/s2)/(Sg*D);
   float drdz=texture(tDir,vec2((ph-d.y)/TAU,vR(r2))).x,lam=lambda(S.xy); vec2 sh=shifts(r,ut,X.w*ut,dz*ut,up,lam,drdz,uOrder==0?-1.:1.);
-  float r0=plunge?uIsco():A.x; float n=lump(textureLod(tNoise,noiseAt(log(r0),ph0+(plunge?age*0.:0.),-B.w,c*3.+float(k%3)),0.));
+  float r0=plunge?uIsco():A.x; float n=lump(textureLod(tNoise,noiseAt(log(r0),ph0,-B.w,c*3.+float(k%3)),0.));
   float v=vR(r),dv=1./(2.*max(v,.01)*(uR-uRp)),share=plunge?A.z*abs(X.w)/(uFall*float(uPer)):1./(B.z*float(uPer)),env=outer(r)*disk(r,1.).w;
   vec3 e=glow(disk(r,0.).x,sh)*env*n*w*uDust*min(S.z*dv*share/uPix,40.);
   if(uOrder==1){ vec2 m=(p*.5+.5)*uSize; float rf=texelFetch(m0,ivec2(m),0).x; if(rf>uRp&&rf<uR) e*=exp(-uOpaque*outer(rf)*disk(rf,1.).w); }
@@ -114,22 +114,26 @@ float pn(vec2 p,int per,int s){ ivec2 i=ivec2(floor(p)); vec2 f=p-floor(p),u=f*f
 export const noise = head + perlin + `in vec2 uv; out vec4 o;
 void main(){ float a=0.,b=0.,c=0.,w=.5; vec2 q=uv+.03*vec2(pn(uv*4.,4,91),pn(uv*4.,4,92)); for(int k=0;k<7;k++){ int p=3<<k; a+=w*pn(q*float(p),p,k); w*=.6; } w=.5; for(int k=0;k<6;k++){ int p=5<<k; float r=1.-abs(pn(q*float(p),p,k+20))*2.6; b+=w*r*r; w*=.55; } for(int k=0;k<3;k++){ int p=48<<k; c+=pn(uv*float(p),p,k+40)*.6; }
   o=vec4(.5+a*.95,clamp(b*.95-.12,0.,1.),.5+c,.5+1.3*pn(uv*2.,2,60)+.5*pn(uv*5.,5,61)); }`;
-export const stars = head + `in vec2 uv; out vec4 o; uniform sampler2D m2,tBB; uniform float uSpin,uSky; uniform vec2 uPixA; ` + perlin + `
+const sphere = `
 float h3(ivec3 p,int s){ return h2(ivec2(p.x+p.z*1471,p.y-p.z*911),s); }
 float n3(vec3 p,int s){ ivec3 i=ivec3(floor(p)); vec3 f=fract(p); f=f*f*(3.-2.*f); float r=0.; for(int k=0;k<8;k++){ ivec3 c=ivec3(k&1,(k>>1)&1,k>>2); vec3 w=mix(1.-f,f,vec3(c)); r+=w.x*w.y*w.z*h3(i+c,s); } return r; }
-float fbm(vec3 p,int s){ float a=0.,w=.5; for(int k=0;k<6;k++){ a+=w*n3(p,s+k); p=p*2.03+7.1; w*=.52; } return a; }
+float fbm(vec3 p,int s,int m){ float a=0.,w=.5; for(int k=0;k<m;k++){ a+=w*n3(p,s+k); p=p*2.03+7.1; w*=.52; } return a; }`;
+// the Milky Way, painted once by formula onto a map of the whole sky: a = how many faint stars live there
+export const milky = head + perlin + sphere + `in vec2 uv; out vec4 o; void main(){ float t=uv.y*PI,f=uv.x*TAU; vec3 d=vec3(sin(t)*cos(f),sin(t)*sin(f),cos(t));
+  vec3 gp=normalize(vec3(.42,-.62,.66)),gc=normalize(cross(gp,vec3(.3,.8,.2))); float lat=dot(d,gp)+.035*(fbm(d*2.6+3.,71,4)-.5),band=exp(-lat*lat*26.),core=exp(-3.6*(1.-dot(d,gc)));
+  float cl=fbm(d*4.+4.,3,6),fine=fbm(d*21.,31,5),du=fbm(d*vec3(5.5,5.5,6.)+20.+.6*fbm(d*9.,51,3),11,8); float lane=smoothstep(.40,.62,du+.2*exp(-lat*lat*190.)-.05)*exp(-lat*lat*30.);
+  float mw=band*(.2+1.5*core)*(.15+2.6*cl*cl)*(.55+.9*fine)*(1.-.93*lane); o=vec4(mw*mix(vec3(.62,.74,1.),vec3(1.,.79,.55),clamp(core*1.1+lane*.6,0.,1.))*.036+vec3(.5,.6,1.)*.0006,clamp(.1+band*(.5+.5*core)*(1.-.85*lane),0.,1.)); }`;
+export const stars = head + `in vec2 uv; out vec4 o; uniform sampler2D m2,tBB,tMilky; uniform float uSpin,uSky; uniform vec2 uPixA; ` + perlin + sphere + `
 vec3 bb(float T){ return texelFetch(tBB,ivec2(clamp(log(T/300.)/6.50229,0.,1.)*511.,0),0).rgb; }
 // cube-face cells: every cell can hold one star. A star is a point, so it is drawn with a fixed size on the screen and its light is multiplied by the lens magnification.
 vec2 face(vec3 d,out int f){ vec3 a=abs(d); if(a.x>=a.y&&a.x>=a.z){ f=d.x>0.?0:1; return d.yz/d.x; } if(a.y>=a.z){ f=d.y>0.?2:3; return d.xz/d.y; } f=d.z>0.?4:5; return d.xy/d.z; }
 vec3 unface(vec2 q,int f){ return normalize(f==0?vec3(1,q):f==1?-vec3(1,q):f==2?vec3(q.x,1,q.y):f==3?-vec3(q.x,1,q.y):f==4?vec3(q,1):-vec3(q,1)); }
-void main(){ vec4 D=texelFetch(m2,ivec2(gl_FragCoord.xy),0); vec3 d0=D.xyz; float cs=cos(uSpin),sn=sin(uSpin); if(dot(d0,d0)<.5){ o=vec4(0); return; } vec3 d=vec3(d0.x*cs-d0.y*sn,d0.x*sn+d0.y*cs,d0.z); vec3 dx=dFdx(d),dy=dFdy(d);
-  vec3 e1=normalize(cross(d,abs(d.z)<.9?vec3(0,0,1):vec3(1,0,0))),e2=cross(d,e1); mat2 J=mat2(dot(dx,e1),dot(dx,e2),dot(dy,e1),dot(dy,e2)); float det=abs(determinant(J)),mag=min(uPixA.x/max(det,1e-14),60.); vec3 col=vec3(0);
-  vec3 gp=normalize(vec3(.42,-.62,.66)),gc=normalize(cross(gp,vec3(.3,.8,.2))); float lat=dot(d,gp),band=exp(-lat*lat*22.),core=exp(-3.2*(1.-dot(d,gc)));
-  float cl=fbm(d*3.+4.,3),du=fbm(d*vec3(5.5,5.5,6.)+20.,11),fine=fbm(d*17.,31); float dust=smoothstep(.42,.66,du+.22*exp(-lat*lat*160.)-.04); float mw=band*(.25+1.4*core)*(.35+1.3*cl*cl*2.)*(.75+.5*fine)*(1.-.88*dust*exp(-lat*lat*26.));
-  col+=mw*mix(vec3(.62,.72,1.),vec3(1.,.8,.58),clamp(core*1.1+dust*.5,0.,1.))*.03+vec3(.5,.6,1.)*.0007;
-  if(det<4e-3){ mat2 I=inverse(J); int f; for(int L=0;L<3;L++){ float N=L==0?14.:L==1?46.:130.; vec2 q=face(d,f)*N; ivec2 b=ivec2(floor(q)); for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ ivec2 c=b+ivec2(x,y); ivec3 id=ivec3(c,f*7+L*50); vec2 s=(vec2(c)+.1+.8*vec2(h3(id,1),h3(id,2)))/N; if(max(abs(s.x),abs(s.y))>1.) continue;
-      vec3 t=unface(s,f); float dens=L==2?.1+.9*band*(1.-.8*dust):.45+.4*band; if(h3(id,3)>dens) continue; vec3 v=t-d; vec2 p=I*vec2(dot(v,e1),dot(v,e2)); float r2=dot(p,p); if(r2>30.) continue;
-      float u=h3(id,4),lum=(L==0?.5:L==1?.055:.011)*pow(max(u,.004),-1.05),psf=exp(-r2*1.5)*.48+.0045/(1.+r2*.6)*smoothstep(30.,12.,r2); float ty=h3(id,5); float T=ty<.55?mix(3300.,6200.,ty/.55):mix(6200.,17000.,pow((ty-.55)/.45,2.2)); col+=bb(T)*lum*psf*mag*uPixA.y; } } }
+void main(){ vec4 D=texelFetch(m2,ivec2(gl_FragCoord.xy),0); vec3 d0=D.xyz; float cs=cos(uSpin),sn=sin(uSpin); vec3 d=vec3(d0.x*cs-d0.y*sn,d0.x*sn+d0.y*cs,d0.z),dx=dFdx(d),dy=dFdy(d); if(dot(d0,d0)<.5){ o=vec4(0); return; } bool wild=max(dot(dx,dx),dot(dy,dy))>.002;
+  vec3 e1=normalize(cross(d,abs(d.z)<.9?vec3(0,0,1):vec3(1,0,0))),e2=cross(d,e1); mat2 J=mat2(dot(dx,e1),dot(dx,e2),dot(dy,e1),dot(dy,e2)); float det=abs(determinant(J)),mag=min(uPixA.x/max(det,1e-14),25.);
+  float sp=length(vec2(length(dx),length(dy))); vec4 mw=textureLod(tMilky,vec2(atan(d.y,d.x)/TAU+1.,acos(clamp(d.z,-1.,1.))/PI),clamp(log2(sp*1024./TAU+1e-5),0.,9.)); vec3 col=mw.rgb;
+  if(det<4e-3&&!wild){ mat2 I=inverse(J); int f; for(int L=0;L<3;L++){ float N=L==0?14.:L==1?46.:130.; vec2 q=face(d,f)*N; ivec2 b=ivec2(floor(q-.5)); for(int k=0;k<4;k++){ ivec2 c=b+ivec2(k&1,k>>1); ivec3 id=ivec3(c,f*7+L*50); vec2 s=(vec2(c)+.1+.8*vec2(h3(id,1),h3(id,2)))/N; if(max(abs(s.x),abs(s.y))>1.) continue;
+      if(h3(id,3)>(L==2?mw.a:.4+.5*mw.a)) continue; vec3 v=unface(s,f)-d; vec2 p=I*vec2(dot(v,e1),dot(v,e2)); float r2=dot(p,p); if(r2>30.) continue;
+      float u=h3(id,4),lum=(L==0?.5:L==1?.055:.012)*pow(max(u,.004),-1.05),psf=exp(-r2*1.5)*.48+.0045/(1.+r2*.6)*smoothstep(30.,12.,r2); float ty=h3(id,5); float T=ty<.55?mix(3300.,6200.,ty/.55):mix(6200.,17000.,pow((ty-.55)/.45,2.2)); col+=bb(T)*lum*psf*mag*uPixA.y; } } }
   o=vec4(min(col*uSky,vec3(400.)),1); }`;
 
 // ---- picture finishing ----

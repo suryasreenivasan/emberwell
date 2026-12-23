@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Emberwell: a spinning black hole you can fly around</title>
+<meta name="description" content="A real-time black hole in the browser. Every ray of light and 5.2 million glowing particles follow Einstein's equations for a spinning black hole.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050403'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23ffb566' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<canvas id="view" tabindex="0" aria-label="The black hole. Drag to move round it, scroll or pinch to zoom, arrow keys also work."></canvas>
+<header id="top">
+  <h1>Emberwell</h1>
+  <p id="stats" aria-live="off"></p>
+</header>
+<p id="load" role="status">Working out 4,000 orbits…</p>
+
+<section id="tour" aria-label="Guided tour" hidden>
+  <div class="bar"><span id="t-n"></span><button id="t-x" class="x" aria-label="Close the tour">×</button></div>
+  <h2 id="t-h"></h2><div id="t-b"></div>
+  <div id="t-a"></div>
+  <details id="t-d"><summary>Go deeper: the equations</summary><div id="t-e"></div></details>
+  <nav><button id="t-p">Back</button><button id="t-f" class="main">Next</button></nav>
+</section>
+
+<aside id="panel" aria-label="Controls" hidden>
+  <div class="bar"><strong>Controls</strong><button id="p-x" class="x" aria-label="Close the controls">×</button></div>
+  <div class="rows" id="sliders"></div>
+  <h3>Switch effects off</h3>
+  <div class="checks" id="switches"></div>
+  <h3>Launch your own</h3>
+  <div class="seg" id="kind"><button data-k="photon" aria-pressed="true">Light</button><button data-k="matter" aria-pressed="false">Matter</button></div>
+  <div class="rows" id="aim"></div>
+  <div class="btns"><button id="launch" class="main">Launch</button><button id="clear">Clear</button></div>
+  <div class="btns small" id="tries"></div>
+  <p id="fate" role="status"></p>
+  <h3>Quality</h3>
+  <select id="quality" aria-label="Quality level"></select>
+  <p class="note" id="qnote"></p>
+  <h3>Notes</h3>
+  <p class="note"><a href="#about" id="open-about">What is real, what is simplified, and sources</a></p>
+</aside>
+
+<figure id="map" hidden><canvas id="mapc" width="440" height="440"></canvas><figcaption><button id="mapv">From above</button><span id="mapk"></span></figcaption></figure>
+
+<footer id="dock">
+  <button id="b-tour">Tour</button><button id="b-play" aria-label="Pause">Pause</button><button id="b-panel">Controls</button><button id="b-save">Save picture</button><span id="still" role="status"></span>
+</footer>
+
+<dialog id="about">
+  <div class="bar"><h2>About this simulation</h2><button class="x" id="a-x" aria-label="Close">×</button></div>
+  <div id="a-b"></div>
+</dialog>
+<noscript>Emberwell needs JavaScript and WebGL 2.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

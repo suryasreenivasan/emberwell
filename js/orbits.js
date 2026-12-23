@@ -20,7 +20,7 @@ export function build(a) {
   for (let i = 0; i < ROWS; i++) {
     let c, y, W, T, life, start, dens, kind = 1;
     if (i < n) {
-      const s = (i + .5) / n, x = s ** 1.25; start = ri + (R_OUT - ri) * x; dens = n / (1.25 * s ** .25 * (R_OUT - ri));      // orbits per unit radius, so that every particle can carry its fair share of light
+      const s = (i + .5) / n, x = s ** .9; start = ri + (R_OUT - ri) * x; dens = n / (.9 * s ** -.1 * (R_OUT - ri));      // orbits per unit radius, so that every particle can carry its fair share of light
       const e = Math.min(.03, .22 * (start / ri - 1)), h = .012 + .012 * Math.min(1, (start - ri) / 8), v = Math.sqrt(1 / start), k = kicked(start, a, e * v * (2 * rnd(i) - 1), 1.6 * h * v * Math.sqrt(-2 * Math.log(1 - .95 * rnd(i + 9e6))) * .7, e * .3 * (2 * rnd(i + 5e6) - 1));
       ({ c, y, W } = k); const P = 2 * Math.PI / W, l = Math.log2(1.2 * P / T0), z = Math.max(0, Math.floor(l + rnd(i + 3e6))); life = T0 * 2 ** z; T = life + P; kind = -z;   // each orbit is kept for one to three turns, then handed new gas
     } else {

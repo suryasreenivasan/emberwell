@@ -22,11 +22,12 @@ export class View {
     const n = this.target(512, 512, [gl.RGBA8]); this.draw('noise', n, {}); this.tNoise = n.t[0]; gl.bindTexture(gl.TEXTURE_2D, this.tNoise); gl.generateMipmap(gl.TEXTURE_2D);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic'); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    const m = this.target(1024, 512, [gl.RGBA8], true); this.milky = m;
     this.inv = [0, 1].map(() => this.target(...INV, [this.linear ? gl.RGBA32F : gl.RGBA16F, gl.RGBA16F], true)); for (const i of this.inv) for (const t of i.t) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); }
   }
   // ---- small WebGL helpers ----
   tex(w, h, f, data, smooth) {
-    const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, f === gl.RGBA8 && w === 512 ? 10 : 1, f, w, h); const m = smooth ? gl.LINEAR : gl.NEAREST;
+    const gl = this.gl, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, f === gl.RGBA8 ? 10 : 1, f, w, h); const m = smooth ? gl.LINEAR : gl.NEAREST;
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, m); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, m); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     if (data) this.put(t, w, h, data); return t;
   }
@@ -36,10 +37,13 @@ export class View {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('This graphics chip cannot draw to the texture formats this page needs.'); return { f, t, w, h };
   }
   drop(o) { if (o) { o.t.forEach(t => this.gl.deleteTexture(t)); this.gl.deleteFramebuffer(o.f); } }
-  prog(name) {
-    if (this.progs[name]) return this.progs[name]; const gl = this.gl, [v, f] = { dust: [S.dustV, S.dustF], inverse: [S.inverseV, S.inverseF], line: [S.lineV, S.lineF] }[name] || [S.full, S[name]], p = gl.createProgram();
+  compile(name) {
+    const gl = this.gl, [v, f] = { dust: [S.dustV, S.dustF], inverse: [S.inverseV, S.inverseF], line: [S.lineV, S.lineF] }[name] || [S.full, S[name]], p = gl.createProgram();
     for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(k); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); p['s' + k] = h; }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + (gl.getShaderInfoLog(p['s' + gl.VERTEX_SHADER]) || gl.getShaderInfoLog(p['s' + gl.FRAGMENT_SHADER]) || gl.getProgramInfoLog(p)));
+    gl.linkProgram(p); return p;
+  }
+  prog(name) {
+    if (this.progs[name]) return this.progs[name]; const gl = this.gl, p = this.pre?.[name] || this.compile(name); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + (gl.getShaderInfoLog(p['s' + gl.VERTEX_SHADER]) || gl.getShaderInfoLog(p['s' + gl.FRAGMENT_SHADER]) || gl.getProgramInfoLog(p)));
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const a = gl.getActiveUniform(p, i); u[a.name] = [gl.getUniformLocation(p, a.name), a.type]; } return this.progs[name] = { p, u };
   }
   use(name, target, uni) {
@@ -49,6 +53,12 @@ export class View {
   draw(name, target, uni) { this.use(name, target, uni); this.gl.drawArrays(this.gl.TRIANGLES, 0, 3); }
 
   setLibrary(d) { this.lib = { a: d.a, worst: d.worst, disk: d.disk }; this.put(this.tOrbit, SAMPLES, ROWS, d.orbit); this.put(this.tRow, 2, ROWS, d.row); this.put(this.tDisk, DISK, 2, d.disk.table); this.dirty = true; }
+  // start compiling every program at once, so the browser can do them side by side; true when all are ready
+  warm() {
+    const gl = this.gl, x = gl.getExtension('KHR_parallel_shader_compile'), all = ['milky', 'lightMap', 'gridMap', 'inverse', 'stars', 'gas', 'dust', 'down', 'up', 'finish'];
+    if (!this.pre) { this.pre = {}; for (const n of all) if (!this.progs[n]) this.pre[n] = this.compile(n); }
+    return !x || all.every(n => this.progs[n] || gl.getProgramParameter(this.pre[n], x.COMPLETION_STATUS_KHR));
+  }
   resize(w, h) {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     if (this.size[0] === w && this.size[1] === h) return; const gl = this.gl; this.size = [w, h]; for (const k of ['map', 'sky', 'scene', 'sumA', 'sumB']) { this.drop(this.fbo[k]); this.fbo[k] = null; } (this.blooms || []).forEach(b => this.drop(b));
@@ -76,7 +86,9 @@ export class View {
       const u = { uCx: e.cx, uMax: far, uGrid: [nx, ny], uOrder: k, uStep: Math.min(this.base.uStep, .16) }; this.draw('gridMap', this.grids[k], u); this.use('inverse', this.inv[k], { ...u, tGrid: this.grids[k].t[0], uInv: INV }); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, nx * (ny - 1) * 12);
     }
   }
-  sky() { const px = 4 * this.tan[0] * this.tan[1] / this.wh[0] / this.wh[1]; this.draw('stars', this.fbo.sky, { uPixA: [px, 1] }); }
+  sky() {
+    const gl = this.gl; if (this.milky.t) { const t = this.milky.t[0]; if (!this.tMilky) { this.draw('milky', this.milky, {}); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); this.tMilky = t; } }
+    const px = 4 * this.tan[0] * this.tan[1] / this.wh[0] / this.wh[1]; this.draw('stars', this.fbo.sky, { uPixA: [px, 1], tMilky: this.tMilky }); }
   gasPass() { this.draw('gas', this.fbo.scene, this.matterU()); }
   matterU() { return { uA: this.p.a }; }
   dust(order, from, to, per, size = 1, shift = [0, 0], rel = 1) {
@@ -93,7 +105,7 @@ export class View {
   count() { return ROWS * LEVELS[this.level].per; }
   // one live frame
   frame() {
-    if (!this.lib) return false; const L = LEVELS[this.level]; this.prepare(); if (this.dirty) { this.lightPart(0, this.wh[1]); this.invert(L.grid); this.sky(); this.dirty = false; }
+    if (!this.lib) return false; const L = LEVELS[this.level]; this.prepare(); if (this.dirty) { this.lightPart(0, this.wh[1]); this.invert(this.part < 1 ? [128, 96] : L.grid); this.sky(); this.dirty = false; }
     this.gasPass(); for (let o = 0; o < 2; o++) for (let r = 0; r < ROWS; r += 1000) { this.dust(o, r, r + 1000, L.per); if (L.per > 600) this.gl.flush(); }
     this.drawLines(); this.finish(this.fbo.scene.t[0]); return true;
   }
