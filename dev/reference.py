@@ -85,7 +85,7 @@ def trace(y, a, eps=.02, far=1e5, steps=3000, inner=1.0005, want=3):
     for _ in range(steps):
         live = np.flatnonzero(fate == 0)
         if not len(live): break
-        q = y[:, live]; r = ks_r(*q[1:4], a); v = np.abs(q[4:8]).max(0); h = eps * np.maximum(r - .93 * rp, .02 * r) / np.maximum(v, .7)
+        q = y[:, live]; r = ks_r(*q[1:4], a); v = np.abs(q[4:8]).max(0); h = eps * (r - .5 * rp) / np.maximum(v, .7)
         w = rk4(q, h, a); cross = np.flatnonzero((q[3] * w[3] < 0))
         if len(cross):
             c = live[cross]; ok = count[c] < want; c = c[ok]; k = cross[ok]; f = q[3, k] / (q[3, k] - w[3, k])
@@ -98,8 +98,12 @@ def trace(y, a, eps=.02, far=1e5, steps=3000, inner=1.0005, want=3):
 def shadow_curve(a, thc, n=400):
     """Bardeen's analytic shadow outline for a far observer: (alpha, beta)"""
     if a < 1e-6: t = np.linspace(0, np.pi, n); return np.sqrt(27) * np.cos(t), np.sqrt(27) * np.sin(t)
-    r = np.linspace(photon_orbit(a, 1), photon_orbit(a, -1), 200001); lam, eta = critical(r, a)
-    b2 = eta + a * a * np.cos(thc) ** 2 - lam ** 2 / np.tan(thc) ** 2; k = b2 >= 0; return -lam[k] / np.sin(thc), np.sqrt(b2[k])
+    b2 = lambda r: (lambda l, e: e + a * a * np.cos(thc) ** 2 - l ** 2 / np.tan(thc) ** 2)(*critical(r, a)); g = np.linspace(photon_orbit(a, 1), photon_orbit(a, -1), 2001); mid = g[np.argmax(b2(g))]; ends = []
+    for o in (g[0], g[-1]):
+        i = mid
+        for _ in range(60): m = (o + i) / 2; o, i = (m, i) if b2(m) < 0 else (o, m)
+        ends.append(i)
+    r = ends[0] + (ends[1] - ends[0]) * (1 - np.cos(np.linspace(0, np.pi, 20001))) / 2; return -critical(r, a)[0] / np.sin(thc), np.sqrt(np.maximum(b2(r), 0) * (np.arange(20001) % 20000 > 0))
 def critical(r, a):
     D = r * r - 2 * r + a * a; lam = a + r / a * (r - 2 * D / (r - 1)); eta = r ** 3 / a ** 2 * (4 * D / (r - 1) ** 2 - r); return lam, eta
 

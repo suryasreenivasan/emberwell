@@ -17,7 +17,7 @@ function setSpin(a) { wanted = Math.min(.998, Math.max(0, a)); ask(); }
 ask(); view.warm();
 
 function touch(move) { const t = performance.now(); if (move) moved = t; view.dirty = true; endStill(); }
-function endStill() { if (still) { still.return(); still = null; $('still').textContent = ''; } fence = null; E.sharp = 0; idle = performance.now(); }
+function endStill() { if (still) { still.return(); still = null; } if (!/saved/.test($('still').textContent)) $('still').textContent = ''; fence = null; E.sharp = 0; idle = performance.now(); }
 let idle = performance.now();
 
 // ---- controls ----
@@ -116,8 +116,8 @@ function refine() {                                                             
   if (r.done) { still = null; E.sharp = E.samples || 48; $('still').textContent = 'Sharp: all 5,200,000 particles'; if (saveWhenDone) { save(); if (saveWhenDone === 'resume') play(true); saveWhenDone = false; } return; } E.sharp = 0; $('still').textContent = `Sharpening ${Math.round(100 * r.value / (E.samples || 48))}%`; fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
 }
 let shown = 0; function overlay(now) {
-  if (mapOn && (now - shown > 90 || !playing)) drawMap($('mapc'), P.a, paths, clock, side, side ? 9 : Math.max(9, Math.min(26, ...[Math.max(...paths.map(p => Math.min(26, p.pts[0][5] * 1.08)), 9)])));
-  if (now - shown < 250) return; shown = now; outs.forEach(o => o()); const n = playing || !still && !E.sharp ? view.count() : FULL, m = mean(); $('stats').textContent = `${num(n)} particles${playing && m ? ` · ${Math.round(1000 / m)} frames a second` : ''}\nHorizon ${horizon(P.a).toFixed(2)} · last stable orbit ${isco(P.a).toFixed(2)} GM/c²`; $('mapk').textContent = side ? 'Pink: ergosphere' : 'Pink: ergosphere. Blue: last stable orbit';
+  if (mapOn && (now - shown > 90 || !playing)) drawMap($('mapc'), P.a, paths, clock, side, side ? 10 : Math.max(6, Math.min(17, Math.max(...paths.map(p => p.pts[0][5] * 1.06), 0))));
+  if (now - shown < 250) return; shown = now; outs.forEach(o => o()); const n = playing || !still && !E.sharp ? view.count() : FULL, m = mean(); $('stats').textContent = `${num(n)} particles${playing && m ? ` · ${Math.round(1000 / m)} frames a second` : ''}\nHorizon ${horizon(P.a).toFixed(2)} · last stable orbit ${isco(P.a).toFixed(2)} GM/c²`; $('mapk').textContent = side ? 'Pink: ergosphere' : 'Pink: ergosphere. Blue: last stable orbit. Yellow: light orbit.';
   if ($('c1')) { const t = clock - tick0, r = isco(P.a), k = Math.sqrt(1 - 3 / r + 2 * P.a / r ** 1.5) / (1 + P.a / r ** 1.5); $('c1').textContent = t.toFixed(1); $('c2').textContent = (t * k).toFixed(1); }
 }
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics chip stopped responding. Reload the page to start again.'); }); requestAnimationFrame(loop);

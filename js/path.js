@@ -8,7 +8,7 @@ export function launch(o) {                                                    /
 export const at = (p, t) => { const a = p.pts; let lo = 0, hi = a.length - 1; if (t >= a[hi][3]) return [hi, 0]; while (hi - lo > 1) { const m = lo + hi >> 1; a[m][3] <= t ? lo = m : hi = m; } return [lo, (t - a[lo][3]) / (a[hi][3] - a[lo][3] || 1)]; };
 
 // Which screen point shows a given place in space? Aim a ray, see by how much it misses, correct, repeat (Newton's method on the real bent rays).
-function miss(cam, x, y, P) {
+export function miss(cam, x, y, P) {
   let best = 1e9, bx = null, l = null; const see = q => { const r = 1 / Math.max(q[0], 1e-6), f = Math.atan2(q[3], q[2]) - q[8], s = Math.hypot(q[2], q[3]); return [r * s * Math.cos(f), r * s * Math.sin(f), r * q[4]]; };
   let prev = see([1 / cam.rc, 0, cam.s, 0, cam.c, 0, 0, 0, 0]);
   traceRay(cam, x, y, { h: .14, onStep: q => { const c = see(q), d = c.map((v, i) => v - prev[i]), n = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, k = Math.min(1, Math.max(0, ((P[0] - prev[0]) * d[0] + (P[1] - prev[1]) * d[1] + (P[2] - prev[2]) * d[2]) / n)), m = [0, 1, 2].map(i => prev[i] + k * d[i] - P[i]), e = m[0] ** 2 + m[1] ** 2 + m[2] ** 2; if (e < best) best = e, bx = m, l = d; prev = c; return e > best * 40 + 60; } });
@@ -18,8 +18,8 @@ export function straight(cam, P) { const { s, c, rc } = cam, f = rc - (P[0] * s 
 export function toScreen(cam, P, guess, bend = true) {
   const flat = straight(cam, P); if (!bend) return flat; const r = Math.hypot(...P); if (r > cam.rc * .98) return null;
   for (const g of [guess, flat && [flat[0] * (1 + 6 / (r * r)), flat[1] * (1 + 6 / (r * r))], flat && (h => [flat[0] * h, flat[1] * h])(Math.max(1, .13 * 48 / cam.rc / Math.hypot(...flat)))]) {
-    if (!g) continue; let [x, y] = g; for (let i = 0; i < 7; i++) {
-      const m = miss(cam, x, y, P); if (!m) break; if (m[2] < .02 + .003 * r) return [x, y]; const e = 1e-4, a = miss(cam, x + e, y, P), b = miss(cam, x, y + e, P); if (!a || !b) break;
+    if (!g) continue; let [x, y] = g; for (let i = 0; i < 9; i++) {
+      const m = miss(cam, x, y, P); if (!m) break; if (m[2] < .004 + .0006 * r) return [x, y]; const e = 1e-4, a = miss(cam, x + e, y, P), b = miss(cam, x, y + e, P); if (!a || !b) break;
       const A = (a[0] - m[0]) / e, B = (b[0] - m[0]) / e, C = (a[1] - m[1]) / e, D = (b[1] - m[1]) / e, det = A * D - B * C; if (Math.abs(det) < 1e-6) break; let dx = (D * m[0] - B * m[1]) / det, dy = (A * m[1] - C * m[0]) / det; const s = Math.min(1, .04 * 48 / cam.rc / Math.hypot(dx, dy)); x -= dx * s; y -= dy * s; if (Math.hypot(x, y) > 3) break;
     }
   }

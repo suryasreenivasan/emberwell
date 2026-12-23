@@ -3,8 +3,8 @@ import { lookFrom, edge, horizon, isco, photonOrbit, blackbody } from './kerr.js
 import { ROWS, SAMPLES, FALLING, R_OUT, T0, DISK } from './orbits.js';
 // Quality levels. "per" is the number of particles on each of the 4,000 orbits; every one of them is moved and drawn on every frame.
 export const LEVELS = [
-  { name: 'Phone', per: 80, px: 3.2e5, grid: [128, 128], step: .2 }, { name: 'Low', per: 160, px: 4.5e5, grid: [128, 128], step: .2 }, { name: 'Medium', per: 325, px: 7e5, grid: [256, 160], step: .16 },
-  { name: 'High', per: 650, px: 1.05e6, grid: [256, 160], step: .16 }, { name: 'Full', per: 1300, px: 1.05e6, grid: [256, 192], step: .16 }];
+  { name: 'Phone', per: 80, px: 4.5e5, grid: [256, 160], step: .2 }, { name: 'Low', per: 160, px: 7e5, grid: [512, 256], step: .2 }, { name: 'Medium', per: 325, px: 1.05e6, grid: [512, 256], step: .16 },
+  { name: 'High', per: 650, px: 1.3e6, grid: [512, 256], step: .16 }, { name: 'Full', per: 1300, px: 1.3e6, grid: [512, 256], step: .16 }];
 export const FULL = ROWS * 1300;                                               // 5,200,000
 const INV = [1024, 384];
 
@@ -66,6 +66,8 @@ export class View {
     this.blooms = []; for (let i = 0, a = w >> 1, b = h >> 1; i < 7 && Math.min(a, b) > 3; i++, a >>= 1, b >>= 1) this.blooms.push(this.target(a, b, [gl.RGBA16F], true)); this.dirty = true;
   }
   setPart(k) { if (this.part === k) return; this.part = k; this.dirty = true; }
+  // with fewer particles each one stands for more light and looks coarser, so the smooth gas carries more of it
+  get share() { return this.full ? 1 : (LEVELS[this.level].per / 1300) ** .4; }
   // numbers every shader needs
   prepare(jit = [0, 0], step) {
     const p = this.p, a = p.lensing ? p.a : 0, M = p.lensing ? 1 : 0, th = p.incl * Math.PI / 180, L = LEVELS[this.level], [W, H] = this.size, w = Math.max(8, Math.round(W * this.part)), h = Math.max(8, Math.round(H * this.part)); let cam = lookFrom(p.dist, th, a);
@@ -73,7 +75,7 @@ export class View {
     for (const k of ['map', 'sky', 'scene']) { this.fbo[k].vw = w; this.fbo[k].vh = h; }
     const lnY = T => { const x = Math.min(Math.max(Math.log(T / 300) / 6.50229, 0), 1) * 511, i = Math.min(x | 0, 510); return this.bb[i * 4 + 3] + (x - i) * (this.bb[i * 4 + 7] - this.bb[i * 4 + 3]); };
     this.base = { uA: a, uM: M, uRc: p.dist, uC: cam.c, uS: cam.s, uAlpha: cam.alpha, uOmega: cam.omega, uW: cam.w, uSig: cam.S, uDel: cam.D, uRp: rp, uR: R_OUT * 1.15, uTan: [tx, ty], uJit: jit, uSize: [w, h], uStep: step || L.step, uIsco: isco(p.a), uPh: photonOrbit(p.a),
-      tEdge: this.tEdge, tDisk: this.tDisk, tBB: this.tBB, tNoise: this.tNoise, tOrbit: this.tOrbit, tRow: this.tRow, uTime: p.time, uTemp: p.temp, uEase: p.ease, uPeakY: lnY(p.temp), uDoppler: p.doppler, uGravity: p.gravity, uT0: T0, uTurb: p.turb, uFlat: M ? 0 : 1, uGas: p.gas, uDust: p.dust, uOpaque: p.opaque, uRings: p.rings, uFall: FALLING,
+      tEdge: this.tEdge, tDisk: this.tDisk, tBB: this.tBB, tNoise: this.tNoise, tOrbit: this.tOrbit, tRow: this.tRow, uTime: p.time, uTemp: p.temp, uEase: p.ease, uPeakY: lnY(p.temp), uDoppler: p.doppler, uGravity: p.gravity, uT0: T0, uTurb: p.turb, uFlat: M ? 0 : 1, uGas: p.gas + (p.gas ? p.dust * (1 - this.share) : 0), uDust: p.dust * (p.gas ? this.share : 1), uOpaque: p.opaque, uRings: p.rings, uFall: FALLING,
       m0: this.fbo.map.t[0], m1: this.fbo.map.t[1], m2: this.fbo.map.t[2], tStars: this.fbo.sky.t[0], uSpin: p.spin, uSky: p.sky, uPart: [this.part, this.part] };
     this.camA = p.a;                                                           // matter always moves in the real hole's gravity, even when the light is drawn straight
   }
@@ -82,7 +84,7 @@ export class View {
   invert(size) {
     const gl = this.gl, [nx, ny] = size, e = this.p.lensing ? edge(this.cam) : { cx: 0, R: new Float32Array(256).fill(Math.tan(Math.asin(this.base.uRp / this.p.dist))) }, d = new Float32Array(1024); for (let i = 0; i < 256; i++) d[i * 4] = e.R[i]; this.put(this.tEdge, 256, 1, d); this.shadow = e;
     if (!this.grids || this.grids[0].w !== nx || this.grids[0].h !== ny) { (this.grids || []).forEach(g => this.drop(g)); this.grids = [0, 1].map(() => this.target(nx, ny, [gl.RGBA32F])); }
-    const far = Math.hypot(...this.tan) * 1.05 + .02; for (let k = 0; k < 2; k++) {
+    const far = Math.hypot(...this.tan) * 1.05 + .02 + Math.abs(e.cx); for (let k = 0; k < 2; k++) {
       const u = { uCx: e.cx, uMax: far, uGrid: [nx, ny], uOrder: k, uStep: Math.min(this.base.uStep, .16) }; this.draw('gridMap', this.grids[k], u); this.use('inverse', this.inv[k], { ...u, tGrid: this.grids[k].t[0], uInv: INV }); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, nx * (ny - 1) * 12);
     }
   }
@@ -111,15 +113,16 @@ export class View {
   }
   // a still picture: many complete renders with all 5.2 million particles, each nudged by part of a pixel, averaged together. Yields after every small piece of work.
   *still(samples = 64) {
+    this.full = true;
     const gl = this.gl, t = this.p.time, [W, H] = this.size; this.part = 1; for (const k of ['sumA', 'sumB']) if (!this.fbo[k]) this.fbo[k] = this.target(W, H, [gl.RGBA32F]);
     try {
       for (let n = 1; n <= samples; n++) {
-        const j = [(n * .754877666) % 1 - .5, (n * .569840291) % 1 - .5]; this.p.time = t + (this.p.shutter * ((n * .618034) % 1 - .5)); this.prepare(j, .12); if (n === 1) this.invert([256, 192]);
+        const j = [(n * .754877666) % 1 - .5, (n * .569840291) % 1 - .5]; this.p.time = t + (this.p.shutter * ((n * .618034) % 1 - .5)); this.prepare(j, .12); if (n === 1) this.invert([512, 256]);
         for (let y = 0; y < H; y += 192) { this.lightPart(y, Math.min(y + 192, H)); yield n; } this.sky(); this.gasPass(); yield n;
         for (let o = 0; o < 2; o++) for (let r = 0; r < ROWS; r += 1000) { this.dust(o, r, r + 1000, 1300, 1, [0, 0]); yield n; } this.drawLines();
         const s = this.fbo.sumA; this.draw('average', this.fbo.sumB, { t: this.fbo.scene.t[0], tOld: s.t[0], uN: n }); this.fbo.sumA = this.fbo.sumB; this.fbo.sumB = s; this.finish(this.fbo.sumA.t[0], null, 1); this.stillN = n; yield n;
       }
-    } finally { this.p.time = t; this.dirty = true; }
+    } finally { this.full = false; this.p.time = t; this.dirty = true; }
   }
   read(target, i = 0) { const gl = this.gl, [w, h] = [target.vw || target.w, target.vh || target.h], o = new Float32Array(w * h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, target.f); gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, o); gl.readBuffer(gl.COLOR_ATTACHMENT0); return o; }
 }

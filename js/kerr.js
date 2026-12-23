@@ -52,7 +52,7 @@ export function step(y, h, o, out = y) {
 export const phiOf = y => Math.atan2(y[3], y[2]) + y[8];
 export function errors(o) {                                                // how far the path has drifted from its first integrals: 0 for a perfect geodesic
   const y = o.y, p = o.p || (o.p = polyU(o)), u = y[0], z = y[4], b = o.a * o.a * (o.mu - o.E * o.E), U = p[0] + u * (p[1] + u * (p[2] + u * (p[3] + u * p[4]))), W = o.Q + o.L * o.L - b * z * z, v = y[5] ** 2 + y[6] ** 2 + y[7] ** 2;
-  return { radial: Math.abs(y[1] ** 2 - U) / (Math.abs(p[0]) + Math.abs(p[1] * u) + Math.abs(p[2] * u * u) + 1e-9), carter: Math.abs(v - W) / W, L: Math.abs(y[2] * y[6] - y[3] * y[5] - o.L) / Math.sqrt(W), length: Math.abs(Math.hypot(y[2], y[3], z) - 1) };
+  return { radial: Math.abs(y[1] ** 2 - U) / (Math.abs(p[0]) + Math.abs(p[1] * u) + Math.abs(p[2] * u * u) + 1e-9), carter: Math.abs(v - W) / (W + 1), L: Math.abs(y[2] * y[6] - y[3] * y[5] - o.L) / Math.sqrt(W + 1), length: Math.abs(Math.hypot(y[2], y[3], z) - 1) };
 }
 export function follow(o, { h = .02, far = 200, steps = 60000, tmax = 1e9, every = 1 } = {}) {      // a whole path: list of [x, y, z, t, tau, r], and how it ended
   const pts = [], rp = horizon(o.a), y = o.y, put = () => { const r = 1 / y[0], f = o.a ? y[8] : 0, c = Math.cos(f), s = Math.sin(f); pts.push([r * (y[2] * c - y[3] * s), r * (y[2] * s + y[3] * c), r * y[4], y[9], y[10], r]); };
@@ -73,7 +73,7 @@ export function ray(cam, px, py) {                                         // sc
 }
 export function edge(cam, n = 256) {                                       // the outline of the shadow, from the unstable light orbits: exact for a camera at any distance. centre + radius for n equal angles
   const { a, alpha, omega, w, S, c, s } = cam, P = [], put = (lam, b2) => { const e = (1 - omega * lam) / alpha, x = lam / (w * e), y = Math.sqrt(Math.max(b2, 0)) / (Math.sqrt(S) * e), z = Math.sqrt(Math.max(1 - x * x - y * y, 1e-9)); P.push([-x / z, y / z]); };
-  if (a < 2e-3) for (let i = 0; i <= 2000; i++) { const t = Math.PI * i / 2000, b = Math.sqrt(27); put(-b * Math.cos(t), (b * Math.sin(t)) ** 2); }
+  if (a < 2e-3) for (let i = 0; i <= 2000; i++) { const t = Math.PI * i / 2000, b = Math.sqrt(27); put(-b * s * Math.cos(t), (b * Math.sin(t)) ** 2); }
   else {
     const f = r => { const D = r * r - 2 * r + a * a, lam = a + r / a * (r - 2 * D / (r - 1)), eta = r ** 3 / (a * a) * (4 * D / (r - 1) ** 2 - r); return [lam, eta + a * a * c * c - (lam * c / s) ** 2]; };
     let lo = photonOrbit(a, 1), hi = photonOrbit(a, -1), mid = lo; for (let i = 0; i <= 400; i++) { const r = lo + (hi - lo) * i / 400; if (f(r)[1] > f(mid)[1]) mid = r; }
