@@ -41,17 +41,39 @@ Then open http://127.0.0.1:8870. Every path is relative, so it also works on Git
 
     python dev/test.py
 
-This needs numpy, and Edge or Chrome. It takes several minutes. `python dev/test.py quick` runs the physics only.
+This needs numpy, and Edge or Chrome. It takes ten minutes or more on a small laptop. `python dev/test.py quick` runs the physics only.
 
 The page is checked against [dev/reference.py](dev/reference.py), which solves the same paths another way: Hamilton's equations in Kerr–Schild coordinates, in double precision. That reference is itself checked against known results.
 
-<!-- results -->
+| Check | Result |
+|---|---|
+| Horizon, ergosphere, last stable orbit, light orbit at spins 0, 0.9 and 0.998 | match the published formulas |
+| Shadow outline against Bardeen's formula (reference) | within 0.08% of its radius |
+| Shadow drawn by the graphics chip | area within 0.03% |
+| Weak bending against theory, passing at 100, 300 and 1,000 GM/c² | 0.041223 / 0.041178, 0.013466 / 0.013464, 0.004012 / 0.004012 radians |
+| No spin, against the exact Schwarzschild bending | within 6 × 10⁻⁸ radians |
+| Energy, angular momentum, Carter's constant and the light/matter condition | drift under 1.1 × 10⁻⁶ |
+| Where light meets the disk, graphics chip against reference | typical miss 0.00003 GM/c², worst 0.004 (one pixel is 0.03) |
+| Escape or capture, 1,500 pixels at each spin | no mismatches |
+| Disk heat against the Page–Thorne integral | within 0.02% |
+| Orbiting and falling particles against the reference, whole life | worst miss 0.04%, at spin 0.998 |
+| Colour shift of each particle | typical error 2 × 10⁻⁷ |
+
+The tests also use the page like a visitor would, at desktop and phone size: the tour, every control, the launches and saving a picture. They fail on any console error.
 
 ## Speed
 
 Measured by `python dev/bench.py` on a laptop with Intel UHD Graphics.
 
-<!-- speed -->
+| Level | Particles | Picture size | Still camera | Moving camera |
+|---|---|---|---|---|
+| Phone | 320,000 | 895 × 503 | 18–29 ms | 30–39 ms |
+| Low | 640,000 | 1116 × 627 | 33–51 ms | 45–66 ms |
+| Medium | 1,300,000 | 1366 × 768 | 50–94 ms | 83–126 ms |
+| High | 2,600,000 | 1366 × 768 | 75–118 ms | 115–200 ms |
+| Full | 5,200,000 | 1366 × 768 | 154–209 ms | 139–152 ms |
+
+These are the lowest and highest typical (median) frame times from two or three runs. Full runs at 5 to 7 frames a second. Another 3D program was running each time and the load kept changing, so a quiet laptop should do better, but that has not been measured. That is also why Full can look faster with the camera moving.
 
 The page starts low and picks a level by itself. You can also choose one. The number at the top left is always the number of particles really being moved and drawn.
 
