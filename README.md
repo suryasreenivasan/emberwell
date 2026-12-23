@@ -2,6 +2,10 @@
 
 **A spinning black hole you can fly around, in the browser.** Every ray of light follows Einstein's equations. So do up to 5.2 million glowing particles.
 
+[![Emberwell trailer: a spinning black hole, first with straight light, then with gravity bending it](docs/trailer-preview.webp)](https://suryasreenivasan.github.io/#trailer-emberwell)
+
+[▶ Watch the trailer with sound](https://suryasreenivasan.github.io/#trailer-emberwell)
+
 ![A spinning black hole: a bright disk of gas, with its far side bent up over a dark shadow](docs/emberwell.jpg)
 
 **[Open it in your browser](https://suryasreenivasan.github.io/emberwell/)**
@@ -10,7 +14,7 @@ Nothing in the picture is painted on. The dark shadow, the thin ring of light, t
 
 ## What you can do
 
-- **Take the tour.** Ten short stops explain what you are seeing and move the simulation as they go. Each has an optional layer with the equations.
+- **Take the tour.** Ten short stops explain what you are seeing and move the simulation as they go. Each one shows its equations.
 - **Look around.** Drag to turn, scroll or pinch to zoom. Change the spin, angle, temperature and speed of time.
 - **Switch effects off.** Turn off light bending, beaming or reddening to see what each one does.
 - **Launch your own light or matter** and watch where it goes, in the main view and on a map.
@@ -78,6 +82,13 @@ Measured by `python dev/bench.py` on a laptop with Intel UHD Graphics.
 These are the lowest and highest typical (median) frame times from two or three runs. Full runs at 5 to 7 frames a second. Another 3D program was running each time and the load kept changing, so a quiet laptop should do better, but that has not been measured. That is also why Full can look faster with the camera moving.
 
 The page starts low and picks a level by itself. You can also choose one. The number at the top left is always the number of particles really being moved and drawn.
+
+## Trailer
+
+Every frame is drawn by the page itself, with all 5.2 million particles. The music is made in code. To make it again you need ffmpeg, Pillow and numpy:
+
+    python dev/trailer/music.py
+    python dev/trailer/film.py full
 
 ## What is simplified
 
