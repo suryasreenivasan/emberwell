@@ -4,6 +4,8 @@
 
 ![A spinning black hole: a bright disk of gas, with its far side bent up over a dark shadow](docs/emberwell.jpg)
 
+**[Open it in your browser](https://suryasreenivasan.github.io/emberwell/)**
+
 Nothing in the picture is painted on. The dark shadow, the thin ring of light, the arch over the top and the bent stars all come out of the maths.
 
 ## What you can do
