@@ -6,12 +6,12 @@ const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced
 let view; const fail = m => { $('load').textContent = m; document.body.classList.add('loading'); };
 try { view = new View($('view')); } catch (e) { fail(e.message); throw e; }
 const P = view.p; let playing = true, speed = 6, clock = 0, auto = true, paths = [], side = false, moved = -1e9, last = performance.now(), frames = [], still = null, fence = null, saveWhenDone = false, stop = -1, ease = null, wanted = P.a, busy = false, blocked = 9, mapOn = false, lastLines = '';
-view.level = phone ? 0 : 1; const E = window.EMBER = { view, ready: false, LEVELS, get paths() { return paths; }, get playing() { return playing; }, errors: [] };
+view.level = phone ? 0 : 1; const E = window.EMBER = { view, ready: false, LEVELS, get paths() { return paths; }, get playing() { return playing; }, errors: [], times: { script: Math.round(performance.now()) } };
 
 // ---- the orbit library is rebuilt in the background whenever the spin changes ----
 const worker = new Worker(new URL('./orbits.js', import.meta.url), { type: 'module' });
 worker.onerror = e => fail('The orbits could not be worked out: ' + (e.message || 'the worker did not start') + '.');
-worker.onmessage = e => { busy = false; P.a = e.data.a; view.setLibrary(e.data); if (wanted !== P.a) ask(); solveAgain(); touch(); if (E.onlib) E.onlib(); };
+worker.onmessage = e => { busy = false; E.times.orbits ??= Math.round(performance.now()); P.a = e.data.a; view.setLibrary(e.data); if (wanted !== P.a) ask(); solveAgain(); touch(); if (E.onlib) E.onlib(); };
 function ask() { if (!busy) { busy = true; worker.postMessage({ a: wanted }); } }
 function setSpin(a) { wanted = Math.min(.998, Math.max(0, a)); ask(); }
 ask(); view.warm();
@@ -83,7 +83,7 @@ function go(i, quiet) {
   if (i < 0) { if (!quiet) $('b-tour').focus(); return touch(); } if (!$('panel').hidden) { $('panel').hidden = true; document.body.classList.remove('panel'); }
   const s = STOPS[i]; $('t-n').textContent = `${i + 1} of ${STOPS.length}`; $('t-h').textContent = s.t; $('t-b').innerHTML = s.b; $('t-e').innerHTML = s.e; $('t-d').open = false; $('t-p').disabled = !i; $('t-f').textContent = i === STOPS.length - 1 ? 'Finish' : 'Next'; $('t-a').innerHTML = s.clocks ? '<div class="clocks"><div>Far away<b id="c1">0.0</b></div><div>Inner edge of the disk<b id="c2">0.0</b></div></div>' : ''; $('tour').scrollTop = 0; tick0 = clock;
   for (const [t, k] of s.act || []) { const b = document.createElement('button'); b.textContent = t; b.onclick = ACT[k]; $('t-a').append(b); }
-  if (s.rings) { $('w-rings').checked = true; P.rings = s.rings; } P.temp = s.set.temp || 9000; speed = s.speed; if (!playing) play(true); then(s.set.a, () => s.lines && stop === i && lines(s.lines));
+  if (s.rings) { $('w-rings').checked = true; P.rings = s.rings; } P.temp = s.set.temp || 5200; speed = s.speed; if (!playing) play(true); then(s.set.a, () => s.lines && stop === i && lines(s.lines));
   ease = { from: { incl: P.incl, dist: P.dist, dust: P.dust, gas: P.gas }, to: { incl: s.set.incl, dist: s.set.dist, dust: s.set.dust ?? DUST, gas: s.set.gas ?? GAS }, t: 0 };
 }
 let tick0 = 0; E.go = go;
@@ -100,7 +100,7 @@ function layLines() { view.lines.forEach(l => l.buf && view.gl.deleteBuffer(l.bu
 function smooth(t) { return t * t * (3 - 2 * t); }
 function loop(now) {
   requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000), raw = now - last; last = now;
-  if (!view.lib || !view.warm()) return; if (!E.ready) { E.ready = true; document.body.classList.remove('loading'); fit(); if (!location.hash.includes('quiet') && !E.quiet) go(0); }
+  if (!view.lib || !view.warm()) return; if (!E.ready) { E.ready = true; E.times.ready = Math.round(performance.now()); document.body.classList.remove('loading'); fit(); if (!location.hash.includes('quiet') && !E.quiet) go(0); }
   if (ease) { ease.t = Math.min(1, ease.t + (calm ? 1 : dt / 1.6)); const k = smooth(ease.t); for (const n in ease.to) P[n] = ease.from[n] + (ease.to[n] - ease.from[n]) * k; if (ease.from.incl !== ease.to.incl || ease.from.dist !== ease.to.dist) touch(ease.t < 1); else endStill(); if (ease.t >= 1) ease = null; }
   if (playing && !E.hold) { P.time += dt * speed; clock += dt * speed; if (P.time > 16000) P.time -= 15800; }
   const moving = now - moved < 220; solve(moving ? 5 : 12);

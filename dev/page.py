@@ -1,7 +1,7 @@
 """The page's own double-precision code (js/kerr.js, js/orbits.js) against the independent reference.   python dev/page.py [light] [matter]"""
 import json, sys; from checks import *; from edge import Page; from reference import *
 wrap = lambda x: abs((np.asarray(x) + np.pi) % (2 * np.pi) - np.pi); W = sys.argv[1:] or ["light", "matter"]; C = Checks("page " + " ".join(W))
-with Page("dev/blank.html", gpu=False, limit=110) as p:
+with Page("dev/blank.html", gpu=False, limit=100) as p:
     p.wait("window.ready", 60)
     if "light" in W:
         for f, ref in (("horizon", horizon), ("isco", isco), ("photonOrbit", photon_orbit)): sp = [0, .2, .5, .9, .998]; C.near(f"{f} for five spins", p.js(f"{sp}.map(a=>K.{f}(a))"), [ref(a) for a in sp], 1e-12)

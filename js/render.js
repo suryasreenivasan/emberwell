@@ -15,7 +15,7 @@ export class View {
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This page needs floating-point drawing, which this graphics chip does not offer.');
     this.linear = !!gl.getExtension('OES_texture_float_linear'); this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.progs = {}; this.vao = gl.createVertexArray(); gl.bindVertexArray(this.vao); this.fbo = {}; this.size = [0, 0];
-    this.p = { a: .9, incl: 80, dist: 48, fov: 30, spin: 0, temp: 9000, ease: .42, exposure: 1, bloom: .07, lensing: 1, doppler: 1, gravity: 1, gas: .55, dust: .55, opaque: 1.5, turb: 3.2, sky: 1, rings: 0, time: 200, shutter: 0 };
+    this.p = { a: .9, incl: 80, dist: 48, fov: 30, spin: 0, temp: 5200, ease: .42, exposure: .85, bloom: .07, lensing: 1, doppler: 1, gravity: 1, gas: .55, dust: .55, opaque: 1.5, turb: 3.2, sky: 1, rings: 0, time: 200, shutter: 0 };
     this.level = 2; this.part = 1; this.dirty = true; this.lines = [];
     const bb = blackbody(); this.bb = bb; this.tBB = this.tex(512, 1, gl.RGBA32F, bb); this.tEdge = this.tex(256, 1, gl.RGBA32F, null);
     this.tOrbit = this.tex(SAMPLES, ROWS, gl.RGBA32F, null); this.tRow = this.tex(2, ROWS, gl.RGBA32F, null); this.tDisk = this.tex(DISK, 2, gl.RGBA32F, null);

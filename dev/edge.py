@@ -24,10 +24,13 @@ class Page:
             "--disk-cache-size=1000000", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--autoplay-policy=no-user-gesture-required", f"--window-size={size[0]},{size[1]}", *([] if gpu else ["--disable-gpu"]), *flags,
             f"--user-data-dir={self.dir}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         f = os.path.join(self.dir, "DevToolsActivePort"); end = time.time() + 40
-        while not (os.path.exists(f) and open(f).read().count("\n")):
+        def up():
+            try: return open(f).read().count("\n") > 0
+            except OSError: return False                                      # not there yet, or a virus scanner is still reading it
+        while not up():
             if time.time() > end: self.close(); raise RuntimeError("browser did not start")
             time.sleep(.1)
-        self.port = int(open(f).read().split()[0])
+        time.sleep(.2); self.port = int(open(f).read().split()[0])
         t = next(t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{self.port}/json")) if t["type"] == "page")
         self.s = socket.create_connection(("127.0.0.1", self.port)); self.buf = b""
         self.s.sendall(f"GET {t['webSocketDebuggerUrl'].split(str(self.port))[1]} HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
