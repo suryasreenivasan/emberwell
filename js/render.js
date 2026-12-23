@@ -1,5 +1,5 @@
 import * as S from './shaders.js';
-import { lookFrom, edge, horizon, isco, photonOrbit, blackbody } from './kerr.js';
+import { lookFrom, edge, horizon, isco, photonOrbit, blackbody, flux, fluxPeak } from './kerr.js';
 import { ROWS, SAMPLES, FALLING, R_OUT, T0, DISK } from './orbits.js';
 // Quality levels. "per" is the number of particles on each of the 4,000 orbits; every one of them is moved and drawn on every frame.
 export const LEVELS = [
@@ -8,6 +8,8 @@ export const LEVELS = [
 export const FULL = ROWS * 1300;                                               // 5,200,000
 const INV = [1024, 384];
 
+// The camera's iris. The heat slider sets the hottest place, and a faster hole has its hottest place closer in, so the rest of the disk would go dark. Exposure follows the light at r = 12, so it stays about as bright as at a = 0.9.
+let last = [-1, 1]; const glow = a => flux(12, a) / fluxPeak(a).f; export function iris(a) { if (Math.abs(a - last[0]) > .001) last = [a, Math.min(3, (glow(.9) / glow(a)) ** .42)]; return last[1]; }
 export class View {
   constructor(canvas) {
     const gl = this.gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); this.canvas = canvas;
@@ -99,7 +101,7 @@ export class View {
   finish(tex, target = null, part = this.part) {
     const gl = this.gl; let src = tex; this.blooms.forEach((b, i) => { this.draw('down', b, { t: src, uFirst: i ? 0 : 1, uPart: i ? [1, 1] : [part, part] }); src = b.t[0]; });
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = this.blooms.length - 1; i > 0; i--) this.draw('up', this.blooms[i - 1], { t: this.blooms[i].t[0], uK: .85 }); gl.disable(gl.BLEND);
-    this.draw('finish', target, { t: tex, tBloom: this.blooms[0].t[0], uExp: this.p.exposure, uBloom: this.p.bloom, uPart: [part, part] });
+    this.draw('finish', target, { t: tex, tBloom: this.blooms[0].t[0], uExp: this.p.exposure * iris(this.p.a), uBloom: this.p.bloom, uPart: [part, part] });
   }
   drawLines() {
     const gl = this.gl; if (!this.lines.length) return; gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (const l of this.lines) { if (l.data.length < 8) continue; if (!l.buf) { l.buf = gl.createBuffer(); l.stale = true; } gl.bindBuffer(gl.ARRAY_BUFFER, l.buf); if (l.stale) { gl.bufferData(gl.ARRAY_BUFFER, l.data, gl.DYNAMIC_DRAW); l.stale = false; } this.use('line', this.fbo.scene, { uCol: l.color }); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, l.data.length / 4); gl.disableVertexAttribArray(0); } gl.disable(gl.BLEND);

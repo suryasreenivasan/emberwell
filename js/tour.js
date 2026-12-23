@@ -49,7 +49,7 @@ export const ABOUT = `
 <li>Particles are drawn in their first two images. The smooth gas has three.</li>
 <li>No polarisation, no scattering in the gas, no light from the disk hitting itself again.</li></ul>
 <h3>Adjusted for your eyes</h3><ul>
-<li>The real range from bright to dark is far too big for a screen. The “true contrast” switch shows it without squeezing. Normally brightness is raised to the power 0.42, then film-style toned, with a slight glow round bright parts.</li>
+<li>The real range from bright to dark is far too big for a screen. The “true contrast” switch shows it without squeezing. Normally brightness is raised to the power 0.42, then film-style toned, with a slight glow round bright parts. Exposure also changes with spin, like a camera’s iris, so the outer disk stays visible.</li>
 <li>A real disk round a black hole of a few suns is about ten million degrees and shines in X-rays. The temperature slider picks a cooler disk that your eyes could see.</li>
 <li>The stars are invented, with realistic colours and numbers of bright and faint ones. It is not a map of our sky.</li></ul>
 <h3>Sources</h3><ul>
