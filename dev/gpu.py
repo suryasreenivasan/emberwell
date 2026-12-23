@@ -1,7 +1,7 @@
 """The graphics chip's single-precision results against double precision.   python dev/gpu.py [spins to test: 0 0.9 0.998]"""
 import json, sys; from checks import *; from edge import Page; from reference import *
 wrap = lambda x: abs((np.asarray(x) + np.pi) % (2 * np.pi) - np.pi); S = [float(x) for x in sys.argv[1:]] or [0, .9, .998]; W = ["light", "particles"]; C = Checks("gpu " + " ".join(map(str, S)))
-with Page("dev/bench.html", size=(683, 384), limit=100) as p:
+with Page("dev/bench.html", size=(683, 384), limit=180) as p:
     p.wait("window.ready", 60); rng = np.random.default_rng(11)
     for a, inc, rc in ((.0, 80, 48.), (.9, 80, 48.), (.998, 60, 20.)):
         if a not in S: continue

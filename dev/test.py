@@ -1,7 +1,7 @@
-"""python dev/test.py        every check: known results, the page's physics, the graphics chip, and the page used like a visitor (about five minutes)
+"""python dev/test.py        every check: known results, the page's physics, the graphics chip, and the page used like a visitor (about ten minutes on a small laptop)
    python dev/test.py quick  only the physics checks that need no graphics chip"""
 import os, subprocess, sys, time
-sys.stdout.reconfigure(encoding="utf-8"); here = os.path.dirname(os.path.abspath(__file__)); todo = [["known.py", "basics"], ["page.py", "matter"], ["known.py", "shadow"], ["page.py", "light"]] + ([] if "quick" in sys.argv else [["gpu.py", "0"], ["gpu.py", "0.9"], ["gpu.py", "0.998"], ["play.py", "desktop", "tour"], ["play.py", "phone", "tour"], ["play.py", "desktop", "controls"], ["play.py", "phone", "controls"]])
+sys.stdout.reconfigure(encoding="utf-8"); here = os.path.dirname(os.path.abspath(__file__)); todo = [["known.py", "basics"], ["page.py", "launch"], ["known.py", "shadow"], ["page.py", "light"], ["page.py", "matter", "0", "0.9"], ["page.py", "matter", "0.998"]] + ([] if "quick" in sys.argv else [["gpu.py", "0"], ["gpu.py", "0.9"], ["gpu.py", "0.998"], ["play.py", "desktop", "tour"], ["play.py", "phone", "tour"], ["play.py", "desktop", "controls"], ["play.py", "phone", "controls"], ["play.py", "desktop", "save"], ["play.py", "phone", "save"]])
 live, bad, n = [], [], 0; t = time.time(); env = {**os.environ, "PYTHONUTF8": "1", "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"}
 while todo or live:                                                            # two at a time, so a small laptop keeps up
     while todo and len(live) < 2: a = todo.pop(0); live.append((a, subprocess.Popen([sys.executable, os.path.join(here, a[0]), *a[1:]], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", env=env)))
